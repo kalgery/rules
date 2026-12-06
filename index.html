@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140f1f">
+<meta name="robots" content="noindex">
+<title>Null's Brawl Mods — правила</title>
+<style>
+  @font-face { font-family: "Inter"; font-weight: 400; font-display: swap; src: url(font-inter-400.woff) format("woff"); }
+  @font-face { font-family: "Inter"; font-weight: 500; font-display: swap; src: url(font-inter-500.woff) format("woff"); }
+  @font-face { font-family: "Inter Display"; font-weight: 700; font-display: swap; src: url(font-display-700.woff) format("woff"); }
+  @property --glow { syntax: "<color>"; inherits: true; initial-value: #d6338f; }
+
+  :root {
+    --bg: #140f1f; --ink: #f4effa; --muted: #cbc1de; --line: rgba(255,255,255,.15);
+    --accent: #cf2a85; --glow: #d6338f; --dur: 10s;
+    transition: --glow .9s ease;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--ink); overflow: hidden;
+    font: 400 17px/1.5 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .glow { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(75% 46% at 50% 34%, color-mix(in srgb, var(--glow) 40%, transparent), transparent 72%); }
+
+  .app { position: relative; height: 100%; height: 100dvh; max-width: 460px; margin: 0 auto;
+    display: flex; flex-direction: column;
+    padding: max(12px, env(safe-area-inset-top)) 20px max(16px, env(safe-area-inset-bottom)); }
+
+  /* шкала: сколько правил и где ты; текущий отрезок заполняется за 10 секунд — это и есть таймер авто-перехода */
+  .steps { display: flex; gap: 4px; }
+  .steps i { flex: 1; height: 3px; border-radius: 3px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .steps b { display: block; height: 100%; width: 0; background: #fff; border-radius: inherit; }
+  .steps i.done b { width: 100%; }
+  .steps i.now b { animation: fill var(--dur) linear forwards; }
+  .steps.paused i.now b { animation-play-state: paused; }
+  @keyframes fill { to { width: 100%; } }
+
+  .meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px;
+    font-size: 14px; color: var(--muted); }
+  .art { position: relative; flex: 1; min-height: 0; margin: 8px 0 4px; }
+  .art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center;
+    filter: drop-shadow(0 18px 26px rgba(0,0,0,.38)); user-select: none; -webkit-user-drag: none; will-change: transform, opacity; }
+
+  .copy { padding: 10px 2px 18px; min-height: 206px; }
+  h1 { margin: 0 0 10px; font: 700 29px/1.15 "Inter Display", "Inter", system-ui, sans-serif;
+    letter-spacing: -.02em; text-wrap: balance; }
+  p { margin: 0 0 8px; color: var(--muted); text-wrap: pretty; }
+
+  .bar { display: flex; gap: 10px; }
+  .btn { height: 56px; border-radius: 16px; border: 0; cursor: pointer; color: #fff;
+    font: 700 17px/1 "Inter Display", "Inter", system-ui, sans-serif; letter-spacing: -.005em;
+    transition: transform .12s ease, background .2s, opacity .2s; }
+  .btn:active:not(:disabled) { transform: scale(.985); }
+  .btn:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+  #next { flex: 1; background: var(--accent); }
+  #next:hover:not(:disabled) { background: #de3694; }
+  #next:disabled { opacity: .6; cursor: default; }
+  #back { width: 56px; display: grid; place-items: center; background: transparent; border: 1px solid var(--line); }
+  #back:disabled { opacity: .3; cursor: default; }
+
+  .toast { position: fixed; left: 20px; right: 20px; bottom: calc(96px + env(safe-area-inset-bottom)); max-width: 420px; margin: 0 auto;
+    padding: 12px 14px; border-radius: 12px; background: #2a2140; border: 1px solid var(--line); font-size: 15px; line-height: 1.4;
+    opacity: 0; transform: translateY(8px); transition: opacity .25s, transform .25s; pointer-events: none; }
+  .toast.on { opacity: 1; transform: none; }
+
+  @media (max-height: 700px) {
+    h1 { font-size: 24px; } p { font-size: 15.5px; } .copy { min-height: 170px; } .btn { height: 50px; } #back { width: 50px; }
+  }
+  @media (min-width: 700px) { .app { padding-top: 28px; padding-bottom: 28px; } }
+  @media (prefers-reduced-motion: reduce) {
+    :root { transition: none; }
+  }
+</style>
+</head>
+<body>
+<div class="glow" aria-hidden="true"></div>
+<div class="app" id="app">
+  <div class="steps" id="steps" aria-hidden="true"></div>
+  <div class="meta">
+    <span id="chat">Null’s Brawl Mods</span>
+  </div>
+  <div class="art" id="art" aria-hidden="true"><img id="imgA" alt="" draggable="false"><img id="imgB" alt="" draggable="false"></div>
+  <section class="copy" id="copy" aria-live="polite"></section>
+  <div class="bar">
+    <button class="btn" id="back" type="button" aria-label="Назад / Back">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+    </button>
+    <button class="btn" id="next" type="button" disabled>…</button>
+  </div>
+</div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+(function () {
+  "use strict";
+
+  var DEMO = !!window.__DEMO__ || location.protocol === "file:" || /[?&]demo\b/.test(location.search);
+  var CHAT_LINK = "https://t.me/nb_mods";
+  var AUTO_MS = 10000;                       // авто-переход к следующему правилу
+  var ASSETS = window.__ASSETS || {};
+  var IMG = [1, 2, 3, 4, 4, 5, 6, 7, 8];     // какая картинка у какого слайда (как в исходном оформлении)
+  var GLOW = ["#d6338f", "#e5584a", "#9d8cf0", "#f0a070", "#f0a070", "#5aa9ff", "#7a8cff", "#c4608a", "#3fcfb0"];
+
+  // Тексты правил — как в оригинале, без правок (включая опечатку в слайде 5). Английский — перевод.
+  var T = {
+    ru: {
+      next: "Дальше", join: "Войти в чат", open: "Открыть чат", back: "Назад",
+      slides: [
+        ["Добро пожаловать в наш чат!", ["Здесь можно обсуждать Null’s Brawl, а также общаться на свободные темы. Главное — внимательно прочитай правила и не нарушай их!"]],
+        ["Общайтесь с уважением", ["Не отправляйте сообщения, которые могут быть неприятными для других участников. В том числе у нас запрещены оскорбления, токсичность, троллинг и дискриминация."]],
+        ["Только безопасный контент", ["Отправлять порнографию (NSFW), жесть или расчленёнку строго запрещено. Как и любой другой контент, недопустимый для просмотра на публике."]],
+        ["Это не доска объявлений", ["Хочешь продать или купить аккаунт? Отлично, но в этом чате это сделать не получится."]],
+        ["Это не доска объявлений", ["Также запрещено продвижение сторонних коммерческих ресурсов. Сюда входят каналы, чаты, боты, ссылки и прочее. Даже в если всё это находится в вашем профиле."]],
+        ["Не засоряйте чат", ["Не стоит отправлять большое количество сообщений без смысловой нагрузки. В том числе это касается смайликов или символов, ломающих отображение сообщений."]],
+        ["Избегайте политики", ["Высказывания на политические темы нередко могут показаться неуместными или неприемлемыми для некоторых участников."]],
+        ["Мы соблюдаем законы", ["В нашем чате нельзя вести или продвигать деятельность, запрещённую законодательством Российской Федерации."]],
+        ["Спасибо за ознакомление с правилами!", ["Соблюдение этих простых правил поможет сохранить атмосферу в чате приятной для всех участников.", "Нажмите кнопку ниже, чтобы войти в чат."]]
+      ],
+      done: ["Готово!", ["Ваша заявка принята. Мы также написали вам об этом в Telegram — можно возвращаться в чат."]],
+      bad: ["Ссылка недействительна", ["Ссылка устарела или уже использована. Подайте заявку на вступление в чат заново."]],
+      fast: "Правила пролистаны слишком быстро. Прочитайте их внимательно и нажмите кнопку ещё раз.",
+      neterr: "Не удалось связаться с сервером. Проверьте интернет и нажмите кнопку ещё раз.",
+      fail: "Не удалось принять заявку. Обратитесь к администраторам чата.",
+      tg: "Открываем Telegram. Если бот попросит, нажмите Start — и заявка будет принята.",
+      demo: "Демо: здесь бот примет заявку."
+    },
+    en: {
+      next: "Next", join: "Join the chat", open: "Open chat", back: "Back",
+      slides: [
+        ["Welcome to our chat!", ["Here you can discuss Null’s Brawl and chat about anything else. The main thing: read the rules carefully and don’t break them!"]],
+        ["Be respectful", ["Don’t send messages that may be unpleasant to other members. Insults, toxicity, trolling and discrimination are not allowed here."]],
+        ["Safe content only", ["Posting pornography (NSFW), gore or dismemberment is strictly prohibited. The same goes for any other content that is not suitable to be viewed in public."]],
+        ["This is not a classifieds board", ["Want to buy or sell an account? Great, but you can’t do that in this chat."]],
+        ["This is not a classifieds board", ["Promoting third-party commercial resources is also prohibited. This includes channels, chats, bots, links and so on — even if all of it is in your profile."]],
+        ["Don’t spam the chat", ["Please don’t send lots of messages with no meaning. This also applies to emojis or symbols that break the way messages are displayed."]],
+        ["Avoid politics", ["Political statements can often seem inappropriate or unacceptable to some members."]],
+        ["We follow the law", ["Activities prohibited by the legislation of the Russian Federation must not be carried out or promoted in our chat."]],
+        ["Thank you for reading the rules!", ["Following these simple rules helps keep the atmosphere in the chat pleasant for everyone.", "Press the button below to join the chat."]]
+      ],
+      done: ["All done!", ["Your request has been approved. We have also sent you a message in Telegram — you can go back to the chat."]],
+      bad: ["Invalid link", ["This link has expired or was already used. Please submit a new request to join the chat."]],
+      fast: "You went through the rules too fast. Please read them carefully and press the button again.",
+      neterr: "Could not reach the server. Check your connection and press the button again.",
+      fail: "Could not approve your request. Please contact the chat administrators.",
+      tg: "Opening Telegram. If the bot asks, press Start — and your request will be approved.",
+      demo: "Demo: the bot approves the request here."
+    }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var stepsEl = $("steps"), copy = $("copy"), nextBtn = $("next"), backBtn = $("back"),
+      toastEl = $("toast"), root = document.documentElement;
+  var layers = [$("imgA"), $("imgB")], front = 0;
+  var reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  var params = new URLSearchParams(location.search);
+  var token = params.get("s") || "";
+  var BOT = params.get("b") || "";            // есть имя бота → страница статическая (GitHub Pages), заявку принимает бот
+  var STATIC = !!BOT;
+  var lang = "ru", cur = 0, timer = null, busy = false, finished = false;
+  var segs = [];
+
+  function src(i) {
+    var name = (i === 7 && lang === "en") ? "7en" : String(IMG[i]);
+    return ASSETS[name] || ("img-" + name + ".webp");
+  }
+  function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
+  function anim(node, dir, ms) {
+    if (reduce || !node.animate) return;
+    node.animate([{ opacity: 0, transform: "translateX(" + (dir * 26) + "px)" }, { opacity: 1, transform: "none" }],
+                 { duration: ms || 380, easing: "cubic-bezier(.2,.7,.2,1)" });
+  }
+  function toast(msg) {
+    toastEl.textContent = msg; toastEl.classList.add("on");
+    clearTimeout(toast.t); toast.t = setTimeout(function () { toastEl.classList.remove("on"); }, 6500);
+  }
+
+  function buildSteps() {
+    stepsEl.innerHTML = ""; segs = [];
+    T.ru.slides.forEach(function () { var i = el("i"); i.appendChild(el("b")); stepsEl.appendChild(i); segs.push(i); });
+  }
+  function paintSteps() {
+    var last = T[lang].slides.length - 1;
+    segs.forEach(function (s, k) {
+      s.className = (finished || k < cur || (k === cur && cur === last)) ? "done" : "";
+    });
+    if (!finished && cur < last) {
+      var s = segs[cur]; void s.offsetWidth; s.className = "now";
+    }
+  }
+
+  function stopTimer() { clearTimeout(timer); timer = null; }
+  function startTimer() {
+    stopTimer();
+    if (finished || cur >= T[lang].slides.length - 1) return;
+    timer = setTimeout(function () { go(cur + 1, 1); }, AUTO_MS);
+  }
+
+  function showArt(dir, animate) {
+    var incoming = layers[1 - front], outgoing = layers[front];
+    if (incoming.getAnimations) incoming.getAnimations().forEach(function (an) { an.cancel(); });
+    incoming.src = src(cur);
+    incoming.style.zIndex = 2; outgoing.style.zIndex = 1;
+    incoming.style.opacity = 1;
+    if (animate) {
+      anim(incoming, dir || 1, 420);
+      if (!reduce && outgoing.animate) {
+        outgoing.animate([{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateX(" + (-(dir || 1) * 26) + "px)" }],
+                         { duration: 320, easing: "ease-in", fill: "forwards" }).finished.then(function () { outgoing.style.opacity = 0; }).catch(function () {});
+      } else { outgoing.style.opacity = 0; }
+    } else { outgoing.style.opacity = 0; }
+    front = 1 - front;
+  }
+
+  function fillCopy(data) {
+    copy.innerHTML = "";
+    copy.appendChild(el("h1", null, data[0]));
+    data[1].forEach(function (t) { copy.appendChild(el("p", null, t)); });
+  }
+
+  function render(dir, animate) {
+    var t = T[lang], last = t.slides.length - 1;
+    document.documentElement.lang = lang;
+    fillCopy(t.slides[cur]);
+    if (animate) anim(copy, dir || 1, 360);
+    showArt(dir, animate);
+    root.style.setProperty("--glow", GLOW[cur]);
+    nextBtn.textContent = cur === last ? t.join : t.next;
+    nextBtn.disabled = false;
+    backBtn.disabled = cur === 0;
+    backBtn.setAttribute("aria-label", t.back);
+    paintSteps(); startTimer();
+  }
+
+  function go(n, dir) {
+    if (finished || n < 0 || n >= T[lang].slides.length) return;
+    cur = n; render(dir, true);
+  }
+
+  function finish() {
+    finished = true; stopTimer();
+    var t = T[lang]; fillCopy(t.done); anim(copy, 1, 360);
+    paintSteps(); backBtn.disabled = true;
+    nextBtn.disabled = false; nextBtn.textContent = t.open;
+  }
+
+  function bad() {
+    finished = true; stopTimer();
+    var t = T[lang]; fillCopy(t.bad);
+    $("art").style.display = "none"; stepsEl.style.visibility = "hidden";
+    nextBtn.parentNode.style.display = "none";
+    copy.style.marginTop = "auto"; copy.style.marginBottom = "auto";
+  }
+
+  function openBot() {
+    toast(T[lang].tg);
+    location.href = "https://t.me/" + encodeURIComponent(BOT) + "?start=j_" + encodeURIComponent(token);
+  }
+
+  function accept() {
+    if (STATIC) return openBot();
+    if (busy) return;
+    busy = true; nextBtn.disabled = true;
+    if (DEMO) { setTimeout(function () { busy = false; finish(); }, 700); return; }
+    fetch("api/accept", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ s: token }) })
+      .then(function (r) { return r.json().catch(function () { return {}; }); })
+      .then(function (j) {
+        busy = false;
+        if (j.status === "ok") return finish();
+        nextBtn.disabled = false;
+        if (j.status === "fast") { toast(T[lang].fast); go(0, -1); }
+        else if (j.status === "expired") bad();
+        else toast(T[lang].fail);
+      })
+      .catch(function () { busy = false; nextBtn.disabled = false; toast(T[lang].neterr); });
+  }
+
+  nextBtn.addEventListener("click", function () {
+    if (nextBtn.disabled) return;
+    if (finished) { if (DEMO) toast(T[lang].demo); else location.href = CHAT_LINK; return; }
+    if (cur < T[lang].slides.length - 1) go(cur + 1, 1); else accept();
+  });
+  backBtn.addEventListener("click", function () { go(cur - 1, -1); });
+  // свайп и клавиши
+  var x0 = null;
+  document.addEventListener("touchstart", function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+  document.addEventListener("touchend", function (e) {
+    if (x0 == null) return;
+    var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 56) go(cur + (dx < 0 ? 1 : -1), dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener("keydown", function (e) {
+    if (e.key === "ArrowRight") go(cur + 1, 1); else if (e.key === "ArrowLeft") go(cur - 1, -1);
+  });
+  // пока вкладка не видна, таймер стоит
+  document.addEventListener("visibilitychange", function () {
+    if (document.hidden) { stopTimer(); stepsEl.classList.add("paused"); }
+    else { stepsEl.classList.remove("paused"); if (!finished) { paintSteps(); startTimer(); } }
+  });
+
+  function start() {
+    buildSteps();
+    T.ru.slides.forEach(function (_, i) { var p = new Image(); p.src = src(i); });
+    var p7 = new Image(); p7.src = ASSETS["7en"] || "img-7en.webp";
+    render(0, false);
+  }
+
+  if (DEMO) { if (/[?&]lang=en\b/.test(location.search)) lang = "en"; start(); return; }
+  if (STATIC) {
+    lang = params.get("l") === "en" ? "en" : "ru";
+    buildSteps();
+    if (!token) return bad();
+    start(); return;
+  }
+  nextBtn.textContent = "…";
+  fetch("api/info?s=" + encodeURIComponent(token))
+    .then(function (r) { return r.json(); })
+    .then(function (j) {
+      lang = j.lang === "en" ? "en" : "ru";
+      buildSteps();
+      if (j.status !== "ok") return bad();
+      start();
+    })
+    .catch(function () { buildSteps(); bad(); });
+})();
+</script>
+</body>
+</html>
